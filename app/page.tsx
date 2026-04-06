@@ -1,65 +1,201 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import UploadCard from "./components/UploadCard";
+import ResumeAnalysis from "./components/ResumeAnalysis";
+import RoleMatch from "./components/RoleMatch";
+
+type Tab = "resume" | "role";
+
+interface ResumeResult {
+  strengths: string[];
+  weaknesses: string[];
+  suggestions: string[];
+}
+
+interface RoleResult {
+  roleMatch: number;
+  verdict: string;
+  ats_score:number;
+  ats_feedback:string;
+  presentSkills: string[];
+  missingSkills: string[];
+  roadmap: string[];
+}
+
+const cleanJSON = (text: string) => text.replace(/```json|```/g, "").trim();
 
 export default function Home() {
+  const [activeTab, setActiveTab] = useState<Tab>("resume");
+
+  // Resume Analysis state
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const [resumeResult, setResumeResult] = useState<ResumeResult | null>(null);
+  const [resumeLoading, setResumeLoading] = useState(false);
+  const [resumeError, setResumeError] = useState<string | null>(null);
+
+  // Role Match state
+  const [roleFile, setRoleFile] = useState<File | null>(null);
+  const [role, setRole] = useState("");
+  const [roleResult, setRoleResult] = useState<RoleResult | null>(null);
+  const [roleLoading, setRoleLoading] = useState(false);
+  const [roleError, setRoleError] = useState<string | null>(null);
+
+  // Resume Analysis handler
+  const handleResumeAnalyze = async () => {
+    if (!resumeFile) return alert("Please upload a PDF file");
+
+    const formData = new FormData();
+    formData.append("file", resumeFile);
+
+    setResumeLoading(true);
+    setResumeError(null);
+    setResumeResult(null);
+
+    try {
+      const res = await fetch("/api/analyze-resume", { method: "POST", body: formData });
+      const data = await res.json();
+      if (data.error) { setResumeError(data.error); return; }
+      setResumeResult(JSON.parse(cleanJSON(data.result)));
+    } catch {
+      setResumeError("Failed to parse AI response. Please try again.");
+    } finally {
+      setResumeLoading(false);
+    }
+  };
+
+  // Role Match handler
+  const handleRoleAnalyze = async () => {
+    if (!roleFile) return alert("Please upload a PDF file");
+    if (!role.trim()) return alert("Please enter a target role");
+
+    const formData = new FormData();
+    formData.append("file", roleFile);
+    formData.append("role", role.trim());
+
+    setRoleLoading(true);
+    setRoleError(null);
+    setRoleResult(null);
+
+    try {
+      const res = await fetch("/api/analyze-role", { method: "POST", body: formData });
+      const data = await res.json();
+      if (data.error) { setRoleError(data.error); return; }
+      setRoleResult(JSON.parse(cleanJSON(data.result)));
+    } catch {
+      setRoleError("Failed to parse AI response. Please try again.");
+    } finally {
+      setRoleLoading(false);
+    }
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <main className="min-h-screen bg-yellow-50 py-8 px-4 sm:py-12 sm:px-6 lg:px-8">
+      <div className="max-w-xl sm:max-w-2xl lg:max-w-3xl mx-auto w-full">
+
+        {/* Header */}
+        <div className="text-center mb-8 sm:mb-10">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-gray-900">
+            ResumeIQ
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-gray-500 mt-2 text-sm sm:text-base lg:text-lg">
+            AI-powered Resume Analyzer
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        {/* Tab Switcher */}
+        <div className="flex bg-white border border-gray-200 rounded-xl p-1 mb-6 gap-1">
+          <button
+            onClick={() => setActiveTab("resume")}
+            className={`flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all cursor-pointer ${
+              activeTab === "resume"
+                ? "bg-gray-900 text-white"
+                : "text-gray-500 hover:text-gray-800"
+            }`}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            📄 Resume Analysis
+          </button>
+          <button
+            onClick={() => setActiveTab("role")}
+            className={`flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all cursor-pointer ${
+              activeTab === "role"
+                ? "bg-gray-900 text-white"
+                : "text-gray-500 hover:text-gray-800"
+            }`}
           >
-            Documentation
-          </a>
+            🎯 Role Match
+          </button>
+          
         </div>
-      </main>
-    </div>
+
+        {/* Resume Analysis Tab */}
+        {activeTab === "resume" && (
+          <>
+            <UploadCard
+              file={resumeFile}
+              loading={resumeLoading}
+              onFileChange={setResumeFile}
+              onSubmit={handleResumeAnalyze}
+              buttonLabel="Analyze Resume"
+            />
+
+            {resumeError && (
+              <div className="mt-4 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
+                {resumeError}
+              </div>
+            )}
+
+            {resumeResult && (
+              <div className="mt-6 sm:mt-8">
+                <ResumeAnalysis result={resumeResult} />
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Role Match Tab */}
+        {activeTab === "role" && (
+          <>
+            <UploadCard
+              file={roleFile}
+              loading={roleLoading}
+              onFileChange={setRoleFile}
+              onSubmit={handleRoleAnalyze}
+              buttonLabel="Analyze Role Match"
+            >
+              {/* Role Input injected via children */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Target Role
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Backend Developer, Data Scientist..."
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-gray-300 text-gray-800 placeholder-gray-400"
+                />
+                <p className="text-xs text-gray-400 mt-1.5">
+                  Enter the role you are targeting to get a skill gap analysis
+                </p>
+              </div>
+            </UploadCard>
+
+            {roleError && (
+              <div className="mt-4 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
+                {roleError}
+              </div>
+            )}
+
+            {roleResult && (
+              <div className="mt-6 sm:mt-8">
+                <RoleMatch result={roleResult} role={role} />
+              </div>
+            )}
+          </>
+        )}
+
+      </div>
+    </main>
   );
 }
